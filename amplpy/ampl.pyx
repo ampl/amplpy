@@ -771,18 +771,16 @@ cdef class AMPL:
         or if no single objective is current (e.g., several instances of an
         indexed objective are restored, or all objectives are dropped).
         """
-        # With a single current objective, AMPL prints "objective NAME;".
-        # Otherwise it lists every objective with "drop" or "restore"
-        # statements. AMPL_GetCurrentObjective returns the name in the first
-        # statement unless it is a "restore", which gives a dropped objective
-        # or a whole family for "drop F; restore F['a']; ...", so the output
-        # is read here instead.
-        # No negative slice indices: this module disables wraparound.
-        prefix = "objective "
-        output = self.get_output("objective;").strip()
-        if not output.startswith(prefix) or not output.endswith(";"):
+        cdef campl.AMPL_ERRORINFO* errorinfo
+        cdef char* objname_c
+        errorinfo = campl.AMPL_GetCurrentObjective(self._c_ampl, &objname_c)
+        if errorinfo:
+            PY_AMPL_CALL(errorinfo)
+        objname = str(objname_c.decode('utf-8'))
+        campl.AMPL_StringFree(&objname_c)
+        if objname == "":
             return None
-        objname = output[len(prefix):len(output) - 1].strip()
+        # No negative slice indices: this module disables wraparound.
         bracket = objname.find("[")
         if bracket == -1 or not objname.endswith("]"):
             return self.get_objective(objname)
