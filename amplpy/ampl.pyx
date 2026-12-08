@@ -773,6 +773,10 @@ cdef class AMPL:
         """
         cdef campl.AMPL_ERRORINFO* errorinfo
         cdef char* objname_c
+        # Since libampl 3.3.1 (ampl/amplapi#367), AMPL_GetCurrentObjective
+        # returns an empty string unless exactly one objective is current.
+        # Older versions could return a dropped objective or a whole indexed
+        # family instead (test_current_objective_drop_restore).
         errorinfo = campl.AMPL_GetCurrentObjective(self._c_ampl, &objname_c)
         if errorinfo:
             PY_AMPL_CALL(errorinfo)
