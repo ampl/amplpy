@@ -767,10 +767,16 @@ cdef class AMPL:
 
     def get_current_objective(self):
         """
-        Get the the current objective. Returns `None` if no objective is set.
+        Get the the current objective. Returns `None` if no objective is set,
+        or if no single objective is current (e.g., several instances of an
+        indexed objective are restored, or all objectives are dropped).
         """
         cdef campl.AMPL_ERRORINFO* errorinfo
         cdef char* objname_c
+        # Since libampl 3.3.1 (ampl/amplapi#367), AMPL_GetCurrentObjective
+        # returns an empty string unless exactly one objective is current.
+        # Older versions could return a dropped objective or a whole indexed
+        # family instead (test_current_objective_drop_restore).
         errorinfo = campl.AMPL_GetCurrentObjective(self._c_ampl, &objname_c)
         if errorinfo:
             PY_AMPL_CALL(errorinfo)
@@ -778,8 +784,28 @@ cdef class AMPL:
         campl.AMPL_StringFree(&objname_c)
         if objname == "":
             return None
-        else:
+        # No negative slice indices: this module disables wraparound.
+        bracket = objname.find("[")
+        if bracket == -1 or not objname.endswith("]"):
             return self.get_objective(objname)
+        # The current objective is an instance of an indexed objective
+        # (e.g., Obj['a']): return that instance of the objective family.
+        objective = self.get_objective(objname[:bracket])
+        try:
+            index = _parse_ampl_subscript(objname[bracket + 1:len(objname) - 1])
+        except ValueError:
+            index = None
+        # find() checks the parsed index against the tuples of this objective
+        # only. Reading a suffix of the instance instead (e.g. astatus) makes
+        # AMPL generate the whole model, which is costly and can fail for
+        # unrelated reasons (missing data elsewhere).
+        instance = objective.find(index) if index is not None else None
+        if instance is None:
+            raise KeyError(
+                f"The current objective {objname} cannot be resolved to an "
+                f"instance of {objname[:bracket]}."
+            )
+        return instance
 
     def _var(self):
         """
