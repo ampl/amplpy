@@ -96,20 +96,6 @@ cdef class Parameter(Entity):
         PY_AMPL_CALL(campl.AMPL_ParameterHasDefault(self._ampl._c_ampl, self._name, &value))
         return value
 
-    def __getitem__(self, index):
-        if not isinstance(index, (tuple, list)):
-            index = [index]
-        if len(index) == 0:
-            # p[()] names the bare parameter: valid only for a scalar one.
-            # The check passed, so read it without the check of value().
-            self._check_empty_index()
-            return _get_parameter_value(self._ampl, self._name, self._index)
-        cdef campl.AMPL_TUPLE* tuple_c = to_c_tuple(index)
-        try:
-            return _get_parameter_value(self._ampl, self._name, tuple_c)
-        finally:
-            campl.AMPL_TupleFree(&tuple_c)
-
     def value(self):
         """
         Get the value of this parameter. Valid only for non-indexed parameters

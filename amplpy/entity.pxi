@@ -297,33 +297,45 @@ cdef class Entity(object):
         return InstanceIterator.create(self._ampl, self._name, self.wrap_function, self)
 
     def __getitem__(self, index):
-        if not isinstance(index, (tuple, list)):
-            index = [index]
-        if len(index) == 0:
-            self._check_empty_index()
-        cdef campl.AMPL_TUPLE* tuple_c =  to_c_tuple(index)
-        return create_entity(self.wrap_function, self._ampl, self._name, tuple_c, self)
+        return self.get(index)
 
     def get(self, *index):
         """
-        Get the instance with the specified index. For a parameter, the value
-        of that instance is returned instead (as with ``p[index]``).
+        Get the instance with the specified index, also available as
+        ``x[index]``. The index can be passed as one tuple or list
+        (``x.get((1, 'a'))``), as separate arguments (``x.get(1, 'a')``), or,
+        with one element, as that element (``x.get('a')``). For a parameter,
+        the value of that instance is returned instead.
 
         If no index is passed, this object itself is returned. For an indexed
         entity it then still represents the whole family, so instance-level
         accessors such as ``get().value()`` raise :class:`TypeError`.
 
+        An explicit empty index (``x.get(())``, ``x[()]``) names the entity
+        itself, which is valid only for a scalar entity.
+
         Returns:
             The corresponding instance.
+
+        Raises:
+            TypeError: if an explicit empty index is passed to an indexed
+                entity.
         """
         assert self.wrap_function is not None
         cdef campl.AMPL_TUPLE* tuple_c
-        if len(index) == 1 and isinstance(index[0], (tuple, list)):
-            index = index[0]
-            index = list(index)
         if len(index) == 0:
             return self
-        tuple_c = to_c_tuple(index)
+        # One argument is the whole key; several arguments are its elements.
+        # A string is one element: list("ab") would split it into characters.
+        key = index[0] if len(index) == 1 else index
+        if not isinstance(key, (tuple, list)):
+            key = [key]
+        if len(key) == 0:
+            self._check_empty_index()
+            if self.wrap_function == campl.AMPL_PARAMETER:
+                # The check passed, so read it without the check of value().
+                return _get_parameter_value(self._ampl, self._name, self._index)
+        tuple_c = to_c_tuple(key)
         if self.wrap_function == campl.AMPL_PARAMETER:
             try:
                 return _get_parameter_value(self._ampl, self._name, tuple_c)

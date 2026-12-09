@@ -955,6 +955,9 @@ class TestEntities(TestBase.TestBase):
             lambda: y[[]],
             lambda: y.instances()[()],
             lambda: y.instances()[[]],
+            lambda: y.get(()),
+            lambda: y.get([]),
+            lambda: ampl.get_parameter("cap").get(()),
             lambda: ampl.get_objective("O")[()],
             lambda: ampl.get_constraint("C")[()],
             lambda: ampl.get_parameter("cap")[()],
@@ -980,7 +983,18 @@ class TestEntities(TestBase.TestBase):
         self.assertEqual(x[()].indexarity(), 0)
         self.assertTrue(x[()].is_scalar())
         self.assertEqual(ampl.get_parameter("q")[()], 11)
-        self.assertEqual(ampl.get_entity("q")[()].value(), 11)
+        # x[index] is x.get(index): for a parameter, also through a plain
+        # Entity, it returns the value.
+        self.assertEqual(ampl.get_entity("q")[()], 11)
+        # get() with an explicit empty index is the same as [()]: the entity
+        # on a scalar entity, and the value for a scalar parameter.
+        self.assertEqual(x.get(()).value(), 3)
+        self.assertEqual(x.get([]).value(), 3)
+        q = ampl.get_parameter("q")
+        self.assertEqual(q.get(()), 11)
+        # get() without arguments still returns the entity itself.
+        self.assertIs(y.get(), y)
+        self.assertIs(q.get(), q)
 
     def test_empty_index_after_redeclaration(self):
         # x[()] taken while x is scalar names the bare entity: once x is
@@ -1016,6 +1030,11 @@ class TestEntities(TestBase.TestBase):
         self.assertEqual(y.instances()["c"].value(), 1)
         self.assertEqual(z.instances()[("a", "b")].value(), 2)
         self.assertEqual(z.instances()[["a", "b"]].value(), 2)
+        # get() takes the same keys as [], or the elements as arguments.
+        self.assertEqual(y.get("ab").value(), 5)
+        self.assertEqual(z.get("a", "b").value(), 2)
+        self.assertEqual(z.get(("a", "b")).value(), 2)
+        self.assertEqual(z.get(["a", "b"]).value(), 2)
 
     def test_indexed_entity_error_messages(self):
         ampl = self.ampl
@@ -1430,6 +1449,7 @@ class TestEntities(TestBase.TestBase):
             self.assertEqual(p["a"], 7)
             # Plain entities resolve parameter instances to their values too.
             self.assertEqual(ampl.get_entity("p").get("a"), 7)
+            self.assertEqual(ampl.get_entity("p")["a"], 7)
             self.assertEqual(p.get("a"), 7)
             self.assertEqual(p.get(["a"]), 7)
 
