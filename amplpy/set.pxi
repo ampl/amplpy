@@ -164,10 +164,10 @@ cdef class Set(Entity):
             df = values
             PY_AMPL_CALL(campl.AMPL_SetInstanceSetValuesDataframe(self._ampl._c_ampl, self._name, self._index, df.get_ptr()))
         elif isinstance(values, Iterable):
+            if not isinstance(values, (list, tuple)):
+                values = list(values)
             dimen = self.arity()
             if dimen == 1 and all(isinstance(value, str) for value in values):
-                if not isinstance(values, (list, tuple)):
-                    values = list(values)
                 errorinfo = setValues(self._ampl._c_ampl, self._name, self._index, values, len(values))
                 if errorinfo:
                     PY_AMPL_CALL(errorinfo)

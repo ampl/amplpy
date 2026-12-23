@@ -198,9 +198,9 @@ cdef class Parameter(Entity):
             else:
                 self.set_values(tuple(itertools.chain(*values.tolist())))
         elif isinstance(values, Iterable):
+            if not isinstance(values, (list, tuple)):
+                values = list(values)
             if all(isinstance(value, str) for value in values):
-                if not isinstance(values, (list, tuple)):
-                    values = list(values)
                 errorinfo = setValuesParamStr(self._ampl._c_ampl, self._name, values)
                 if errorinfo:
                     PY_AMPL_CALL(errorinfo)
