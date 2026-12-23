@@ -468,6 +468,61 @@ class TestEntities(TestBase.TestBase):
         with self.assertRaises(ValueError):
             ampl.get_set("B").set_values([1, 2])
 
+    def test_set_values_one_shot_iterable(self):
+        ampl = self.ampl
+        ampl.eval(
+            """
+            set A;
+            set S {1..2};
+            param p {1..2};
+            param q {1..2} symbolic;
+        """
+        )
+        a = ampl.get_set("A")
+        a.set_values(name for name in ["x", "y"])
+        self.assertEqual(a.get_values().to_list(), ["x", "y"])
+        a.set_values(map(float, ["1", "2"]))
+        self.assertEqual(a.get_values().to_list(), [1, 2])
+        a.set_values(value for value in ["u", 2])
+        self.assertEqual(a.get_values().to_list(), ["u", 2])
+        ampl.get_set("S").set_values({1: (i for i in [3, 4]), 2: [5]})
+        self.assertEqual(ampl.get_set("S")[1].get_values().to_list(), [3, 4])
+        p, q = ampl.get_parameter("p"), ampl.get_parameter("q")
+        p.set_values(value for value in [8, 9])
+        self.assertEqual(p.to_dict(), {1: 8, 2: 9})
+        q.set_values(value for value in ["m", "n"])
+        self.assertEqual(q.to_dict(), {1: "m", 2: "n"})
+
+    def test_set_values_pandas_dataframe(self):
+        if pd is None:
+            self.skipTest("pandas not available")
+        ampl = self.ampl
+        ampl.eval(
+            """
+            set A;
+            set B;
+            set C dimen 2;
+            set D dimen 2;
+            set S {1..2};
+        """
+        )
+        ampl.set["A"] = ["u", "v"]
+        ampl.set["B"] = ampl.set["A"].to_pandas()
+        self.assertEqual(ampl.set["B"].get_values().to_list(), ["u", "v"])
+        ampl.set["C"] = [("u", 1), ("v", 2)]
+        ampl.set["D"] = ampl.set["C"].to_pandas()
+        self.assertEqual(ampl.set["D"].get_values().to_list(), [("u", 1), ("v", 2)])
+        ampl.set["A"] = ["u", 2]
+        ampl.set["B"] = ampl.set["A"].to_pandas()
+        self.assertEqual(ampl.set["B"].get_values().to_list(), ["u", 2])
+        ampl.set["B"] = pd.DataFrame({"n": ["x", None]}, index=["u", "v"])
+        self.assertEqual(ampl.set["B"].get_values().to_list(), ["u", "v"])
+        ampl.set["S"] = {1: pd.DataFrame(index=["w"]), 2: []}
+        self.assertEqual(ampl.set["S"][1].get_values().to_list(), ["w"])
+        for name in ["B", "D"]:
+            ampl.set[name] = pd.DataFrame()
+            self.assertEqual(ampl.set[name].size(), 0)
+
     def test_indexed_set(self):
         ampl = self.ampl
         ampl.eval(

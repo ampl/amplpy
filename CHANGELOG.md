@@ -2,6 +2,11 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## Unreleased
+
+- Fix `Set.set_values()` emptying the set, and `Parameter.set_values()` assigning nothing, without an error when passed a generator, a `map` object or another one-shot iterator.
+- Fix `Set.set_values()` with a pandas `DataFrame` (e.g. the result of `to_pandas()`) emptying the set, or adding the column labels as members. The index now gives the members, as in `AMPL.set_data()`.
+
 ## 20261208
 
 ### 0.18.2
