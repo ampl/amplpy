@@ -130,7 +130,8 @@ cdef class Set(Entity):
         Set the tuples in this set. Valid only for non-indexed sets.
 
         Args:
-            values: A list of tuples or a :class:`~amplpy.DataFrame`.
+            values: A list of tuples or a :class:`~amplpy.DataFrame`. The index
+            of a pandas ``DataFrame`` gives the members.
 
         In the case of a :class:`~amplpy.DataFrame`, the number of indexing
         columns of the must be equal to the arity of the set. In the case of
@@ -160,6 +161,8 @@ cdef class Set(Entity):
                 raise TypeError("Excepted dictionary of set members for each index.")
             for index, members in values.items():
                 self[index].set_values(members)
+        elif pd is not None and isinstance(values, pd.DataFrame):
+            self.set_values(values.index)
         elif isinstance(values, DataFrame):
             df = values
             PY_AMPL_CALL(campl.AMPL_SetInstanceSetValuesDataframe(self._ampl._c_ampl, self._name, self._index, df.get_ptr()))
